@@ -1,0 +1,27 @@
+{
+  "name": "readmekit",
+  "version": "1.0.0",
+  "description": "Guided README.md generator — answer coaching questions about your project and get a complete, structured README with badges, install steps and usage examples in one click.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Dukotah",
+  "homepage": "https://dukotah.github.io/readmekit/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Dukotah/readmekit.git"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "readme",
+    "readme-generator",
+    "markdown",
+    "github-readme",
+    "shields",
+    "badges",
+    "documentation",
+    "open-source",
+    "developer-tools"
+  ]
+}

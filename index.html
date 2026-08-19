@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReadmeKit — Guided README.md generator for developers</title>
+  <meta name="description" content="Answer guided questions about your project — what it does, who it's for, how to install it — and get a complete, structured README.md with badges, install steps and usage examples in one click. Runs entirely in your browser." />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">RK</div>
+        <div>
+          <h1>ReadmeKit</h1>
+        </div>
+      </div>
+      <p class="tagline">
+        Answer a few guided questions about your project — what it does, who it's for, how to install
+        it — and get a complete, professional <code>README.md</code> with badges, install steps and a
+        usage example. Everything runs in your browser; nothing is uploaded.
+      </p>
+      <nav class="header-links" aria-label="Page sections">
+        <a href="#builder">Build my README</a>
+        <a href="#output-section">Output</a>
+        <a href="https://github.com/Dukotah/readmekit">Source</a>
+      </nav>
+      <div class="examples" id="examples" aria-label="Load an example project"></div>
+    </div>
+  </header>
+
+  <main class="wrap layout" id="builder">
+    <!-- ── FORM COLUMN ────────────────────────────────────────────────── -->
+    <form class="form-col" id="form" autocomplete="off" novalidate>
+      <!-- Step 1 -->
+      <section class="card" aria-labelledby="s-name">
+        <div class="step-label"><span class="step-num">1</span> Name &amp; tagline</div>
+        <h2 id="s-name">What is it called?</h2>
+        <p class="hint">The tagline is the first thing visitors read. Say what it does and for whom — not how it works.</p>
+        <label for="name">Project name</label>
+        <input type="text" id="name" placeholder="Awesome CLI" />
+        <label for="tagline">One-line tagline</label>
+        <input type="text" id="tagline" placeholder="The fastest way to scaffold a CLI in Node." />
+      </section>
+
+      <!-- Step 2 -->
+      <section class="card" aria-labelledby="s-problem">
+        <div class="step-label"><span class="step-num">2</span> The problem</div>
+        <h2 id="s-problem">What problem does it solve?</h2>
+        <p class="hint">Lead with the pain. People adopt tools that fix a problem they recognise.</p>
+        <label for="problem" class="sr-only">Problem it solves</label>
+        <textarea id="problem" rows="3" placeholder="Scaffolding a CLI meant copy-pasting boilerplate from an old project every time."></textarea>
+      </section>
+
+      <!-- Step 3 -->
+      <section class="card" aria-labelledby="s-audience">
+        <div class="step-label"><span class="step-num">3</span> Who it's for</div>
+        <h2 id="s-audience">Who benefits most?</h2>
+        <p class="hint">Naming your audience makes the README feel written for the reader.</p>
+        <label for="audience" class="sr-only">Target audience</label>
+        <textarea id="audience" rows="2" placeholder="Node developers who build command-line tools and want a sensible starting point."></textarea>
+      </section>
+
+      <!-- Step 4 -->
+      <section class="card" aria-labelledby="s-features">
+        <div class="step-label"><span class="step-num">4</span> Key features</div>
+        <h2 id="s-features">What are the standout features?</h2>
+        <p class="hint">Three to six concrete capabilities beat a wall of prose. Start each with a verb.</p>
+        <div class="add-row">
+          <label for="feature-input" class="sr-only">Add a feature</label>
+          <input type="text" id="feature-input" placeholder="Type a feature and press Enter" />
+          <button type="button" id="feature-add" class="btn-secondary">Add</button>
+        </div>
+        <ul class="chip-list" id="feature-list" aria-label="Feature list"></ul>
+      </section>
+
+      <!-- Step 5 -->
+      <section class="card" aria-labelledby="s-stack">
+        <div class="step-label"><span class="step-num">5</span> Tech stack</div>
+        <h2 id="s-stack">What is it built with?</h2>
+        <p class="hint">Comma-separated. Known technologies become coloured shields.io badges automatically.</p>
+        <label for="stack" class="sr-only">Tech stack</label>
+        <input type="text" id="stack" placeholder="React, Node.js, PostgreSQL" />
+        <label for="repo">GitHub repository <span class="muted">(optional — enables star/issue badges &amp; clone command)</span></label>
+        <input type="text" id="repo" placeholder="your-username/awesome-cli" />
+      </section>
+
+      <!-- Step 6 -->
+      <section class="card" aria-labelledby="s-install">
+        <div class="step-label"><span class="step-num">6</span> Installation</div>
+        <h2 id="s-install">How do people install it?</h2>
+        <p class="hint">These become a copy-paste shell block. Prefill the usual steps for your stack, then edit.</p>
+        <div class="add-row">
+          <button type="button" id="install-prefill" class="btn-secondary">Prefill from stack &amp; repo</button>
+        </div>
+        <label for="install" class="sr-only">Installation steps</label>
+        <textarea id="install" rows="4" spellcheck="false" placeholder="npm install&#10;npm run dev"></textarea>
+      </section>
+
+      <!-- Step 7 -->
+      <section class="card" aria-labelledby="s-usage">
+        <div class="step-label"><span class="step-num">7</span> Usage example</div>
+        <h2 id="s-usage">Show it in action</h2>
+        <p class="hint">A working example is the single highest-impact thing in a README.</p>
+        <label for="usage" class="sr-only">Usage example</label>
+        <textarea id="usage" rows="5" spellcheck="false" placeholder="import { greet } from 'awesome-cli';&#10;&#10;greet('world');"></textarea>
+        <label for="usage-lang">Code language hint <span class="muted">(optional, e.g. js, python, bash)</span></label>
+        <input type="text" id="usage-lang" placeholder="js" />
+      </section>
+
+      <!-- Step 8 -->
+      <section class="card" aria-labelledby="s-config">
+        <div class="step-label"><span class="step-num">8</span> Configuration</div>
+        <h2 id="s-config">Any config or env vars?</h2>
+        <p class="hint">Optional. Leave empty and the section is omitted from the README.</p>
+        <div id="config-rows" class="config-list"></div>
+        <button type="button" id="config-add" class="btn-secondary">Add option</button>
+      </section>
+
+      <!-- Step 9 -->
+      <section class="card" aria-labelledby="s-license">
+        <div class="step-label"><span class="step-num">9</span> License &amp; extras</div>
+        <h2 id="s-license">Finish up</h2>
+        <label for="license">License</label>
+        <select id="license"></select>
+        <label for="author">Author name <span class="muted">(optional, for copyright line)</span></label>
+        <input type="text" id="author" placeholder="Your Name" />
+        <div class="check-row">
+          <label class="check"><input type="checkbox" id="include-contributing" checked /> Include a Contributing section</label>
+          <label class="check"><input type="checkbox" id="include-toc" checked /> Include a Table of Contents</label>
+        </div>
+      </section>
+    </form>
+
+    <!-- ── OUTPUT COLUMN ──────────────────────────────────────────────── -->
+    <aside class="output-col" id="output-section">
+      <div class="card sticky">
+        <div class="output-head">
+          <h2>Your README.md</h2>
+          <div class="output-actions">
+            <button type="button" id="copy-btn" class="btn-primary">Copy</button>
+            <button type="button" id="download-btn" class="btn-secondary">Download</button>
+            <button type="button" id="reset-btn" class="btn-ghost">Reset</button>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Output view">
+          <button type="button" class="tab active" data-tab="preview" role="tab" aria-selected="true" id="tab-preview">Preview</button>
+          <button type="button" class="tab" data-tab="markdown" role="tab" aria-selected="false" id="tab-markdown">Markdown</button>
+        </div>
+
+        <div class="tab-panel" id="panel-preview" role="tabpanel" aria-labelledby="tab-preview">
+          <article class="preview markdown-body" id="preview"></article>
+        </div>
+        <div class="tab-panel hidden" id="panel-markdown" role="tabpanel" aria-labelledby="tab-markdown">
+          <label for="output-ta" class="sr-only">Generated Markdown</label>
+          <textarea id="output" class="output-md" spellcheck="false" readonly></textarea>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>
+        ReadmeKit is free and open source under the MIT License. Nothing you type leaves your browser —
+        your last project is saved locally so you can come back and finish it.
+        <a href="https://github.com/Dukotah/readmekit">View source on GitHub</a>.
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="src/app.js"></script>
+  <script type="module">
+    // Tab switching is pure presentation, so it lives inline rather than in the
+    // pure logic modules.
+    const tabs = document.querySelectorAll('.tab');
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        tabs.forEach((t) => {
+          const on = t === tab;
+          t.classList.toggle('active', on);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        document.getElementById('panel-preview').classList.toggle('hidden', tab.dataset.tab !== 'preview');
+        document.getElementById('panel-markdown').classList.toggle('hidden', tab.dataset.tab !== 'markdown');
+      });
+    });
+  </script>
+</body>
+</html>
