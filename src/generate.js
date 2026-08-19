@@ -43,14 +43,41 @@ export function emptyProject() {
   };
 }
 
-/** Normalize any partial project object into a full, sane state. */
+/** Coerce any value to a trimmed string (null/undefined/objects → ''). */
+function str(v) {
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'bigint') return String(v);
+  // objects/arrays/functions are not sensible text — drop them rather than
+  // emitting "[object Object]" into the README.
+  return '';
+}
+
+/**
+ * Normalize any partial project object into a full, sane state. Every string
+ * field is coerced to a real string so a non-string value (e.g. a number, or
+ * corrupt/tampered localStorage JSON like {"name": 123}) can never crash the
+ * generator downstream.
+ */
 export function normalizeProject(input) {
-  const p = { ...emptyProject(), ...(input || {}) };
-  p.features = Array.isArray(p.features) ? p.features.filter((f) => f && f.trim()) : [];
-  p.config = Array.isArray(p.config)
-    ? p.config
-        .filter((c) => c && (c.key || c.name))
-        .map((c) => ({ key: (c.key || c.name || '').trim(), desc: (c.desc || c.description || '').trim() }))
+  const src = input && typeof input === 'object' ? input : {};
+  const base = emptyProject();
+  const p = { ...base };
+  // Copy string-typed fields with coercion.
+  for (const key of ['name', 'tagline', 'problem', 'audience', 'stack', 'repo', 'install', 'usage', 'usageLang', 'license', 'author']) {
+    p[key] = str(src[key] != null ? src[key] : base[key]);
+  }
+  // Booleans keep their meaning; default true when absent.
+  p.includeContributing = src.includeContributing !== false;
+  p.includeToc = src.includeToc !== false;
+
+  p.features = Array.isArray(src.features)
+    ? src.features.map(str).filter((f) => f.trim())
+    : [];
+  p.config = Array.isArray(src.config)
+    ? src.config
+        .filter((c) => c && typeof c === 'object' && (c.key || c.name))
+        .map((c) => ({ key: str(c.key || c.name).trim(), desc: str(c.desc || c.description).trim() }))
     : [];
   return p;
 }
