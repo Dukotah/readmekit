@@ -1,6 +1,6 @@
 {
   "name": "readmekit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Guided README.md generator — answer coaching questions about your project and get a complete, structured README with badges, install steps and usage examples in one click.",
   "type": "module",
   "license": "MIT",

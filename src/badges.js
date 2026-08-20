@@ -108,6 +108,45 @@ export function repoBadgesMarkdown(ownerRepo) {
 }
 
 /**
+ * Optional/opt-in badges developers expect on polished repos: npm version,
+ * CI build status, coverage and downloads. Each returns '' when it lacks the
+ * data it needs, so callers can spread the result unconditionally.
+ * `types` is an object like { npm:'my-pkg', build:true, coverage:true,
+ * downloads:true }. `slug` is a normalized owner/repo used for build/downloads.
+ */
+export function extraBadgesMarkdown(types, slug) {
+  const t = types || {};
+  const out = [];
+  const clean = normalizeRepoSlug(slug);
+  const enc = clean ? clean.split('/').map(encodeURIComponent).join('/') : null;
+  const repoUrl = clean ? `https://github.com/${clean}` : null;
+
+  if (t.npm) {
+    const pkg = String(t.npm).trim();
+    if (pkg) {
+      const p = encodeURIComponent(pkg);
+      out.push(`[![npm version](https://img.shields.io/npm/v/${p}.svg)](https://www.npmjs.com/package/${p})`);
+    }
+  }
+  if (t.build && enc) {
+    // GitHub Actions default workflow status badge.
+    out.push(`[![Build](https://img.shields.io/github/actions/workflow/status/${enc}/ci.yml?branch=main)](${repoUrl}/actions)`);
+  }
+  if (t.coverage && enc) {
+    out.push(`[![Coverage](https://img.shields.io/codecov/c/github/${enc})](https://codecov.io/gh/${clean})`);
+  }
+  if (t.downloads) {
+    if (t.npm) {
+      const p = encodeURIComponent(String(t.npm).trim());
+      out.push(`[![Downloads](https://img.shields.io/npm/dm/${p}.svg)](https://www.npmjs.com/package/${p})`);
+    } else if (enc) {
+      out.push(`[![Downloads](https://img.shields.io/github/downloads/${enc}/total)](${repoUrl}/releases)`);
+    }
+  }
+  return out;
+}
+
+/**
  * Accepts "owner/repo", a full "https://github.com/owner/repo(.git)?" URL, or a
  * "github.com/owner/repo" string and returns a clean "owner/repo" slug, or null
  * if it can't be parsed.

@@ -16,6 +16,7 @@ import {
   techBadgeMarkdown,
   licenseBadgeMarkdown,
   repoBadgesMarkdown,
+  extraBadgesMarkdown,
   normalizeRepoSlug,
   repoUrlFrom,
   findLicense,
@@ -38,8 +39,20 @@ export function emptyProject() {
     config: [],
     license: 'MIT',
     author: '',
+    // Optional high-value sections (v1.1).
+    screenshot: '',      // image URL for the Screenshots/Demo section
+    screenshotAlt: '',   // alt text for the screenshot
+    demo: '',            // live demo / GIF link
+    roadmap: [],         // array of { text, done }
+    acknowledgments: [], // array of strings
+    contact: '',         // contact line (handle, email, url)
+    npm: '',             // npm package name for version/downloads badges
     includeContributing: true,
     includeToc: true,
+    includeHero: false,      // opt-in centered HTML hero block
+    includeBuildBadge: false,
+    includeCoverageBadge: false,
+    includeDownloadsBadge: false,
   };
 }
 
@@ -64,12 +77,17 @@ export function normalizeProject(input) {
   const base = emptyProject();
   const p = { ...base };
   // Copy string-typed fields with coercion.
-  for (const key of ['name', 'tagline', 'problem', 'audience', 'stack', 'repo', 'install', 'usage', 'usageLang', 'license', 'author']) {
+  for (const key of ['name', 'tagline', 'problem', 'audience', 'stack', 'repo', 'install', 'usage', 'usageLang', 'license', 'author', 'screenshot', 'screenshotAlt', 'demo', 'contact', 'npm']) {
     p[key] = str(src[key] != null ? src[key] : base[key]);
   }
   // Booleans keep their meaning; default true when absent.
   p.includeContributing = src.includeContributing !== false;
   p.includeToc = src.includeToc !== false;
+  // Opt-in booleans default false when absent.
+  p.includeHero = src.includeHero === true;
+  p.includeBuildBadge = src.includeBuildBadge === true;
+  p.includeCoverageBadge = src.includeCoverageBadge === true;
+  p.includeDownloadsBadge = src.includeDownloadsBadge === true;
 
   p.features = Array.isArray(src.features)
     ? src.features.map(str).filter((f) => f.trim())
@@ -78,6 +96,18 @@ export function normalizeProject(input) {
     ? src.config
         .filter((c) => c && typeof c === 'object' && (c.key || c.name))
         .map((c) => ({ key: str(c.key || c.name).trim(), desc: str(c.desc || c.description).trim() }))
+    : [];
+  p.roadmap = Array.isArray(src.roadmap)
+    ? src.roadmap
+        .map((r) => {
+          if (r && typeof r === 'object') return { text: str(r.text).trim(), done: r.done === true };
+          const text = str(r).trim();
+          return text ? { text, done: false } : null;
+        })
+        .filter((r) => r && r.text)
+    : [];
+  p.acknowledgments = Array.isArray(src.acknowledgments)
+    ? src.acknowledgments.map(str).filter((a) => a.trim())
     : [];
   return p;
 }
@@ -121,19 +151,22 @@ export function generateReadme(input) {
   const sections = [];
   const out = [];
 
-  // ── Title + tagline ────────────────────────────────────────────────────────
   const title = p.name.trim() || 'Project Name';
-  out.push(`# ${title}`);
-  if (p.tagline && p.tagline.trim()) {
-    out.push('');
-    out.push(`> ${p.tagline.trim()}`);
-  }
+  const badges = buildBadgeRow(techEntries, p.license, slug, repoUrl, p);
 
-  // ── Badge row ──────────────────────────────────────────────────────────────
-  const badges = buildBadgeRow(techEntries, p.license, slug, repoUrl);
-  if (badges.length) {
-    out.push('');
-    out.push(badges.join(' '));
+  // ── Hero (opt-in, centered HTML) or plain title + tagline ──────────────────
+  if (p.includeHero) {
+    out.push(buildHero(title, p.tagline, badges, repoUrl, p.demo));
+  } else {
+    out.push(`# ${title}`);
+    if (p.tagline && p.tagline.trim()) {
+      out.push('');
+      out.push(`> ${p.tagline.trim()}`);
+    }
+    if (badges.length) {
+      out.push('');
+      out.push(badges.join(' '));
+    }
   }
 
   // ── Table of contents (built after we know which sections render) ──────────
@@ -150,6 +183,20 @@ export function generateReadme(input) {
   } else if (p.audience && p.audience.trim()) {
     sections.push('About');
     out.push('', '## About', '', `**Who it's for:** ${p.audience.trim()}`);
+  }
+
+  // ── Screenshots / Demo ─────────────────────────────────────────────────────
+  if ((p.screenshot && p.screenshot.trim()) || (p.demo && p.demo.trim())) {
+    sections.push('Screenshots');
+    out.push('', '## Screenshots', '');
+    if (p.screenshot && p.screenshot.trim()) {
+      const alt = (p.screenshotAlt && p.screenshotAlt.trim()) || `${title} screenshot`;
+      out.push(`![${alt}](${p.screenshot.trim()})`);
+    }
+    if (p.demo && p.demo.trim()) {
+      if (p.screenshot && p.screenshot.trim()) out.push('');
+      out.push(`▶️ [Live demo](${p.demo.trim()})`);
+    }
   }
 
   // ── Features ───────────────────────────────────────────────────────────────
@@ -195,6 +242,15 @@ export function generateReadme(input) {
     }
   }
 
+  // ── Roadmap ────────────────────────────────────────────────────────────────
+  if (p.roadmap.length) {
+    sections.push('Roadmap');
+    out.push('', '## Roadmap', '');
+    for (const item of p.roadmap) {
+      out.push(`- [${item.done ? 'x' : ' '}] ${item.text}`);
+    }
+  }
+
   // ── Contributing ───────────────────────────────────────────────────────────
   if (p.includeContributing) {
     sections.push('Contributing');
@@ -217,6 +273,19 @@ export function generateReadme(input) {
     }
   }
 
+  // ── Contact ────────────────────────────────────────────────────────────────
+  if (p.contact && p.contact.trim()) {
+    sections.push('Contact');
+    out.push('', '## Contact', '', p.contact.trim());
+  }
+
+  // ── Acknowledgments ────────────────────────────────────────────────────────
+  if (p.acknowledgments.length) {
+    sections.push('Acknowledgments');
+    out.push('', '## Acknowledgments', '');
+    for (const a of p.acknowledgments) out.push(`- ${a.trim()}`);
+  }
+
   // ── Splice the table of contents in ────────────────────────────────────────
   if (p.includeToc && sections.length >= 3) {
     const toc = ['', '## Table of Contents', ''];
@@ -228,13 +297,57 @@ export function generateReadme(input) {
   return { markdown, sections, badges };
 }
 
-/** Build the top badge row: repo status badges then license badge. */
-function buildBadgeRow(techEntries, license, slug, repoUrl) {
+/** Build the top badge row: repo status, opt-in extras, then license badge. */
+function buildBadgeRow(techEntries, license, slug, repoUrl, p) {
   const badges = [];
   if (slug) badges.push(...repoBadgesMarkdown(slug));
+  const extras = extraBadgesMarkdown(
+    {
+      npm: p && p.npm ? p.npm.trim() : '',
+      build: !!(p && p.includeBuildBadge),
+      coverage: !!(p && p.includeCoverageBadge),
+      downloads: !!(p && p.includeDownloadsBadge),
+    },
+    slug
+  );
+  badges.push(...extras);
   const lb = licenseBadgeMarkdown(license, repoUrl);
   if (lb) badges.push(lb);
   return badges;
+}
+
+/** HTML-escape a value destined for the fixed hero template (never user HTML). */
+export function htmlEscape(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Build a centered HTML hero block from a FIXED template. Every user value is
+ * HTML-escaped; no user-typed HTML is ever interpolated raw, so the hero cannot
+ * introduce markup the user did not intend. Badges are already-built markdown
+ * image tags produced by this module (not user HTML), rendered as-is.
+ */
+export function buildHero(title, tagline, badges, repoUrl, demo) {
+  const lines = ['<div align="center">', '', `<h1>${htmlEscape(title)}</h1>`];
+  const tag = String(tagline || '').trim();
+  if (tag) lines.push('', `<p><em>${htmlEscape(tag)}</em></p>`);
+  if (badges && badges.length) lines.push('', `<p>${badges.join(' ')}</p>`);
+  const links = [];
+  if (repoUrl) {
+    links.push(`<a href="${htmlEscape(repoUrl)}">Repository</a>`);
+    links.push(`<a href="${htmlEscape(repoUrl)}/issues">Report Bug</a>`);
+    links.push(`<a href="${htmlEscape(repoUrl)}/issues">Request Feature</a>`);
+  }
+  const demoUrl = String(demo || '').trim();
+  if (demoUrl) links.unshift(`<a href="${htmlEscape(demoUrl)}">Live Demo</a>`);
+  if (links.length) lines.push('', `<p>${links.join(' · ')}</p>`);
+  lines.push('', '</div>');
+  return lines.join('\n');
 }
 
 function escapeCell(text) {

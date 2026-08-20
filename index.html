@@ -34,8 +34,23 @@
   <main class="wrap layout" id="builder">
     <!-- ── FORM COLUMN ────────────────────────────────────────────────── -->
     <form class="form-col" id="form" autocomplete="off" novalidate>
+      <!-- Step rail -->
+      <nav class="step-rail" id="step-rail" aria-label="README steps"></nav>
+
+      <!-- Auto-fill from a manifest (zero secret, in-browser) -->
+      <section class="card import-card">
+        <h2>Auto-fill from your project</h2>
+        <p class="hint">Paste a <code>package.json</code>, <code>requirements.txt</code>, <code>Cargo.toml</code>, <code>go.mod</code> or <code>pyproject.toml</code> and ReadmeKit fills in the name, description, tech stack, install command and license. Nothing is uploaded — it is parsed in your browser.</p>
+        <label for="manifest-input" class="sr-only">Manifest to import</label>
+        <textarea id="manifest-input" rows="4" spellcheck="false" placeholder='{ "name": "my-lib", "dependencies": { "react": "^18" } }'></textarea>
+        <div class="add-row">
+          <button type="button" id="manifest-import" class="btn-secondary">Auto-fill from manifest</button>
+        </div>
+        <p class="import-status" id="manifest-status" role="status" aria-live="polite"></p>
+      </section>
+
       <!-- Step 1 -->
-      <section class="card" aria-labelledby="s-name">
+      <section class="card" data-step="name" data-title="Name &amp; tagline" aria-labelledby="s-name">
         <div class="step-label"><span class="step-num">1</span> Name &amp; tagline</div>
         <h2 id="s-name">What is it called?</h2>
         <p class="hint">The tagline is the first thing visitors read. Say what it does and for whom — not how it works.</p>
@@ -46,7 +61,7 @@
       </section>
 
       <!-- Step 2 -->
-      <section class="card" aria-labelledby="s-problem">
+      <section class="card" data-step="problem" data-title="The problem" aria-labelledby="s-problem">
         <div class="step-label"><span class="step-num">2</span> The problem</div>
         <h2 id="s-problem">What problem does it solve?</h2>
         <p class="hint">Lead with the pain. People adopt tools that fix a problem they recognise.</p>
@@ -55,7 +70,7 @@
       </section>
 
       <!-- Step 3 -->
-      <section class="card" aria-labelledby="s-audience">
+      <section class="card" data-step="audience" data-title="Who it's for" aria-labelledby="s-audience">
         <div class="step-label"><span class="step-num">3</span> Who it's for</div>
         <h2 id="s-audience">Who benefits most?</h2>
         <p class="hint">Naming your audience makes the README feel written for the reader.</p>
@@ -64,7 +79,7 @@
       </section>
 
       <!-- Step 4 -->
-      <section class="card" aria-labelledby="s-features">
+      <section class="card" data-step="features" data-title="Key features" aria-labelledby="s-features">
         <div class="step-label"><span class="step-num">4</span> Key features</div>
         <h2 id="s-features">What are the standout features?</h2>
         <p class="hint">Three to six concrete capabilities beat a wall of prose. Start each with a verb.</p>
@@ -77,7 +92,7 @@
       </section>
 
       <!-- Step 5 -->
-      <section class="card" aria-labelledby="s-stack">
+      <section class="card" data-step="stack" data-title="Tech stack" aria-labelledby="s-stack">
         <div class="step-label"><span class="step-num">5</span> Tech stack</div>
         <h2 id="s-stack">What is it built with?</h2>
         <p class="hint">Comma-separated. Known technologies become coloured shields.io badges automatically.</p>
@@ -88,7 +103,7 @@
       </section>
 
       <!-- Step 6 -->
-      <section class="card" aria-labelledby="s-install">
+      <section class="card" data-step="install" data-title="Installation" aria-labelledby="s-install">
         <div class="step-label"><span class="step-num">6</span> Installation</div>
         <h2 id="s-install">How do people install it?</h2>
         <p class="hint">These become a copy-paste shell block. Prefill the usual steps for your stack, then edit.</p>
@@ -100,7 +115,7 @@
       </section>
 
       <!-- Step 7 -->
-      <section class="card" aria-labelledby="s-usage">
+      <section class="card" data-step="usage" data-title="Usage example" aria-labelledby="s-usage">
         <div class="step-label"><span class="step-num">7</span> Usage example</div>
         <h2 id="s-usage">Show it in action</h2>
         <p class="hint">A working example is the single highest-impact thing in a README.</p>
@@ -111,27 +126,75 @@
       </section>
 
       <!-- Step 8 -->
-      <section class="card" aria-labelledby="s-config">
-        <div class="step-label"><span class="step-num">8</span> Configuration</div>
+      <section class="card" data-step="screenshots" data-title="Screenshots &amp; demo" aria-labelledby="s-shots">
+        <div class="step-label"><span class="step-num">8</span> Screenshots &amp; demo</div>
+        <h2 id="s-shots">Show, don't tell</h2>
+        <p class="hint">Repos with a screenshot get roughly 42% more stars. Add an image URL (or a demo GIF) and an optional live-demo link.</p>
+        <label for="screenshot">Screenshot image URL</label>
+        <input type="text" id="screenshot" placeholder="https://raw.githubusercontent.com/you/repo/main/docs/screenshot.png" />
+        <label for="screenshot-alt">Image alt text <span class="muted">(optional)</span></label>
+        <input type="text" id="screenshot-alt" placeholder="The app dashboard" />
+        <label for="demo">Live demo URL <span class="muted">(optional)</span></label>
+        <input type="text" id="demo" placeholder="https://your-project.app" />
+      </section>
+
+      <!-- Step 9 -->
+      <section class="card" data-step="config" data-title="Configuration" aria-labelledby="s-config">
+        <div class="step-label"><span class="step-num">9</span> Configuration</div>
         <h2 id="s-config">Any config or env vars?</h2>
         <p class="hint">Optional. Leave empty and the section is omitted from the README.</p>
         <div id="config-rows" class="config-list"></div>
         <button type="button" id="config-add" class="btn-secondary">Add option</button>
       </section>
 
-      <!-- Step 9 -->
-      <section class="card" aria-labelledby="s-license">
-        <div class="step-label"><span class="step-num">9</span> License &amp; extras</div>
+      <!-- Step 10 -->
+      <section class="card" data-step="roadmap" data-title="Roadmap" aria-labelledby="s-roadmap">
+        <div class="step-label"><span class="step-num">10</span> Roadmap</div>
+        <h2 id="s-roadmap">What's next?</h2>
+        <p class="hint">Optional. A checkbox list of shipped and planned work. Tick the ones that are done.</p>
+        <div id="roadmap-rows" class="config-list"></div>
+        <button type="button" id="roadmap-add" class="btn-secondary">Add roadmap item</button>
+      </section>
+
+      <!-- Step 11 -->
+      <section class="card" data-step="license" data-title="License &amp; extras" aria-labelledby="s-license">
+        <div class="step-label"><span class="step-num">11</span> License &amp; extras</div>
         <h2 id="s-license">Finish up</h2>
         <label for="license">License</label>
         <select id="license"></select>
         <label for="author">Author name <span class="muted">(optional, for copyright line)</span></label>
         <input type="text" id="author" placeholder="Your Name" />
-        <div class="check-row">
+
+        <label for="ack-input">Acknowledgments <span class="muted">(optional — credit tools, people, inspiration)</span></label>
+        <div class="add-row">
+          <input type="text" id="ack-input" placeholder="Inspired by Best-README-Template" />
+          <button type="button" id="ack-add" class="btn-secondary">Add</button>
+        </div>
+        <ul class="chip-list" id="ack-list" aria-label="Acknowledgments"></ul>
+
+        <label for="contact">Contact <span class="muted">(optional — handle, email or link)</span></label>
+        <input type="text" id="contact" placeholder="@yourhandle · you@example.com" />
+
+        <label for="npm">npm package name <span class="muted">(optional — enables version &amp; downloads badges)</span></label>
+        <input type="text" id="npm" placeholder="my-package" />
+
+        <fieldset class="check-group">
+          <legend>Sections &amp; badges</legend>
+          <label class="check"><input type="checkbox" id="include-hero" /> Centered HTML hero (logo-style title + badge row)</label>
           <label class="check"><input type="checkbox" id="include-contributing" checked /> Include a Contributing section</label>
           <label class="check"><input type="checkbox" id="include-toc" checked /> Include a Table of Contents</label>
-        </div>
+          <label class="check"><input type="checkbox" id="include-build-badge" /> Build-status badge (GitHub Actions)</label>
+          <label class="check"><input type="checkbox" id="include-coverage-badge" /> Coverage badge (Codecov)</label>
+          <label class="check"><input type="checkbox" id="include-downloads-badge" /> Downloads badge</label>
+        </fieldset>
       </section>
+
+      <!-- Stepper navigation -->
+      <div class="step-nav">
+        <button type="button" id="step-back" class="btn-secondary">← Back</button>
+        <span class="step-position" id="step-position" role="status" aria-live="polite"></span>
+        <button type="button" id="step-next" class="btn-primary">Next →</button>
+      </div>
     </form>
 
     <!-- ── OUTPUT COLUMN ──────────────────────────────────────────────── -->
@@ -145,6 +208,23 @@
             <button type="button" id="reset-btn" class="btn-ghost">Reset</button>
           </div>
         </div>
+
+        <!-- Completeness meter -->
+        <div class="meter">
+          <div class="meter-head">
+            <span class="meter-text" id="meter-text">0% complete</span>
+          </div>
+          <div class="meter-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="README completeness">
+            <div class="meter-bar" id="meter-bar"></div>
+          </div>
+          <p class="meter-missing" id="meter-missing"></p>
+        </div>
+
+        <!-- Answer-level coaching -->
+        <details class="critique" open>
+          <summary>Coach's notes</summary>
+          <ul class="critique-list" id="critique-list" aria-live="polite"></ul>
+        </details>
 
         <div class="tabs" role="tablist" aria-label="Output view">
           <button type="button" class="tab active" data-tab="preview" role="tab" aria-selected="true" id="tab-preview">Preview</button>

@@ -5,18 +5,21 @@
 // deliberately-limited Markdown renderer that escapes HTML first.
 
 import { generateReadme, normalizeProject, emptyProject } from './generate.js';
-import { STEPS } from './steps.js';
+import { STEPS, STEP_COUNT, completeness } from './steps.js';
 import { defaultInstallSteps } from './install.js';
-import { parseTechStack, normalizeRepoSlug } from './badges.js';
+import { parseTechStack, normalizeRepoSlug, findLicense } from './badges.js';
 import { EXAMPLES } from '../data/examples.js';
 import { LICENSES } from '../data/licenses.js';
 import { renderMarkdown } from './markdown.js';
+import { critique } from './critique.js';
+import { parseManifest } from './manifest.js';
 
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = 'readmekit:project:v1';
 
 // ── State ────────────────────────────────────────────────────────────────────
 let state = emptyProject();
+let stepIndex = 0; // which stepper card is currently visible
 
 function load() {
   try {
@@ -42,6 +45,16 @@ function bindText(id, key) {
   el.value = state[key] ?? '';
   el.addEventListener('input', () => {
     state[key] = el.value;
+    update();
+  });
+}
+
+function bindCheck(id, key) {
+  const el = $(id);
+  if (!el) return;
+  el.checked = state[key] === true || (key === 'includeContributing' || key === 'includeToc' ? state[key] !== false : false);
+  el.addEventListener('change', () => {
+    state[key] = el.checked;
     update();
   });
 }
@@ -176,6 +189,81 @@ function prefillInstall() {
   update();
 }
 
+// ── Roadmap list widget ──────────────────────────────────────────────────────
+function renderRoadmap() {
+  const wrap = $('roadmap-rows');
+  if (!wrap) return;
+  wrap.textContent = '';
+  state.roadmap.forEach((row, i) => {
+    const div = document.createElement('div');
+    div.className = 'config-row';
+    const done = document.createElement('input');
+    done.type = 'checkbox';
+    done.checked = row.done === true;
+    done.setAttribute('aria-label', 'Roadmap item done');
+    done.addEventListener('change', () => { state.roadmap[i].done = done.checked; update(); });
+    const text = document.createElement('input');
+    text.type = 'text';
+    text.placeholder = 'Milestone or planned feature';
+    text.value = row.text || '';
+    text.setAttribute('aria-label', 'Roadmap item');
+    text.addEventListener('input', () => { state.roadmap[i].text = text.value; update(); });
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'chip-del';
+    del.setAttribute('aria-label', 'Remove roadmap item');
+    del.textContent = '×';
+    del.addEventListener('click', () => { state.roadmap.splice(i, 1); renderRoadmap(); update(); });
+    div.append(done, text, del);
+    wrap.appendChild(div);
+  });
+}
+
+// ── Acknowledgments list widget ──────────────────────────────────────────────
+function renderAcks() {
+  const list = $('ack-list');
+  if (!list) return;
+  list.textContent = '';
+  state.acknowledgments.forEach((a, i) => {
+    const li = document.createElement('li');
+    const span = document.createElement('span');
+    span.textContent = a;
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'chip-del';
+    del.setAttribute('aria-label', `Remove acknowledgment: ${a}`);
+    del.textContent = '×';
+    del.addEventListener('click', () => { state.acknowledgments.splice(i, 1); renderAcks(); update(); });
+    li.append(span, del);
+    list.appendChild(li);
+  });
+}
+
+// ── Manifest auto-fill ───────────────────────────────────────────────────────
+function importManifest() {
+  const box = $('manifest-input');
+  const status = $('manifest-status');
+  if (!box) return;
+  const patch = parseManifest(box.value);
+  if (!patch.detected) {
+    if (status) status.textContent = 'Could not detect a manifest. Paste a package.json, requirements.txt, Cargo.toml, go.mod or pyproject.toml.';
+    return;
+  }
+  if (patch.name) state.name = patch.name;
+  if (patch.description && !String(state.tagline).trim()) state.tagline = patch.description;
+  if (patch.stack) state.stack = patch.stack;
+  if (patch.install) state.install = patch.install;
+  if (patch.license && findLicense(patch.license)) state.license = patch.license;
+  if (patch.name && patch.detected === 'package.json') state.npm = patch.name;
+  hydrateInputs();
+  update();
+  if (status) {
+    const filled = ['name', patch.description ? 'tagline' : null, patch.stack ? 'stack' : null, 'install', findLicense(patch.license) ? 'license' : null]
+      .filter(Boolean).join(', ');
+    status.textContent = `Detected ${patch.detected} — filled ${filled}. Review each step and edit as needed.`;
+  }
+}
+
 // ── Push state back into every input (after load / example) ──────────────────
 function hydrateInputs() {
   $('name').value = state.name || '';
@@ -189,10 +277,114 @@ function hydrateInputs() {
   $('usage-lang').value = state.usageLang || '';
   $('author').value = state.author || '';
   $('license').value = state.license || 'MIT';
-  $('include-contributing').checked = state.includeContributing !== false;
-  $('include-toc').checked = state.includeToc !== false;
+  setVal('screenshot', state.screenshot);
+  setVal('screenshot-alt', state.screenshotAlt);
+  setVal('demo', state.demo);
+  setVal('contact', state.contact);
+  setVal('npm', state.npm);
+  setChecked('include-contributing', state.includeContributing !== false);
+  setChecked('include-toc', state.includeToc !== false);
+  setChecked('include-hero', state.includeHero === true);
+  setChecked('include-build-badge', state.includeBuildBadge === true);
+  setChecked('include-coverage-badge', state.includeCoverageBadge === true);
+  setChecked('include-downloads-badge', state.includeDownloadsBadge === true);
   renderFeatures();
   renderConfig();
+  renderRoadmap();
+  renderAcks();
+}
+
+function setVal(id, v) {
+  const el = $(id);
+  if (el) el.value = v || '';
+}
+function setChecked(id, on) {
+  const el = $(id);
+  if (el) el.checked = !!on;
+}
+
+// ── Completeness meter + answer-level critique ───────────────────────────────
+const STEP_LABELS = {
+  name: 'name & tagline',
+  problem: 'the problem',
+  audience: 'who it is for',
+  features: 'features',
+  stack: 'tech stack',
+  install: 'installation',
+  usage: 'usage example',
+};
+
+function renderMeter() {
+  const comp = completeness(state);
+  const bar = $('meter-bar');
+  const text = $('meter-text');
+  const missing = $('meter-missing');
+  if (bar) bar.style.width = `${comp.percent}%`;
+  if (bar && bar.parentElement) bar.parentElement.setAttribute('aria-valuenow', String(comp.percent));
+  if (text) text.textContent = `${comp.percent}% complete`;
+  if (missing) {
+    if (comp.missing.length) {
+      const names = comp.missing.map((id) => STEP_LABELS[id] || id).join(', ');
+      missing.textContent = `Still to add: ${names}`;
+    } else {
+      missing.textContent = 'All key sections filled — nice work.';
+    }
+  }
+}
+
+function renderCritique() {
+  const wrap = $('critique-list');
+  if (!wrap) return;
+  wrap.textContent = '';
+  const tips = critique(state);
+  if (!tips.length) {
+    const li = document.createElement('li');
+    li.className = 'tip tip-none';
+    li.textContent = 'No suggestions — this README is in great shape.';
+    wrap.appendChild(li);
+    return;
+  }
+  for (const tip of tips) {
+    const li = document.createElement('li');
+    li.className = `tip tip-${tip.severity}`;
+    li.textContent = tip.message;
+    wrap.appendChild(li);
+  }
+}
+
+// ── Stepper ──────────────────────────────────────────────────────────────────
+function showStep(idx) {
+  const cards = document.querySelectorAll('.form-col .card[data-step]');
+  if (!cards.length) return; // stepper markup absent (e.g. under test) → no-op
+  stepIndex = Math.max(0, Math.min(idx, cards.length - 1));
+  cards.forEach((c, i) => c.classList.toggle('hidden', i !== stepIndex));
+  const rail = document.querySelectorAll('.rail-step');
+  rail.forEach((r, i) => {
+    r.classList.toggle('current', i === stepIndex);
+    r.setAttribute('aria-current', i === stepIndex ? 'step' : 'false');
+  });
+  const back = $('step-back');
+  const next = $('step-next');
+  if (back) back.disabled = stepIndex === 0;
+  if (next) next.textContent = stepIndex === cards.length - 1 ? 'Finish' : 'Next →';
+  const pos = $('step-position');
+  if (pos) pos.textContent = `Step ${stepIndex + 1} of ${cards.length}`;
+}
+
+function buildRail() {
+  const rail = $('step-rail');
+  if (!rail) return;
+  rail.textContent = '';
+  const cards = document.querySelectorAll('.form-col .card[data-step]');
+  cards.forEach((card, i) => {
+    const title = card.getAttribute('data-title') || `Step ${i + 1}`;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rail-step';
+    b.textContent = `${i + 1}. ${title}`;
+    b.addEventListener('click', () => showStep(i));
+    rail.appendChild(b);
+  });
 }
 
 // ── Render the output ────────────────────────────────────────────────────────
@@ -200,6 +392,8 @@ function update() {
   const { markdown } = generateReadme(state);
   $('output').value = markdown;
   $('preview').innerHTML = renderMarkdown(markdown);
+  renderMeter();
+  renderCritique();
   save();
 }
 
@@ -260,15 +454,18 @@ function init() {
   bindText('usage', 'usage');
   bindText('usage-lang', 'usageLang');
   bindText('author', 'author');
+  bindText('screenshot', 'screenshot');
+  bindText('screenshot-alt', 'screenshotAlt');
+  bindText('demo', 'demo');
+  bindText('contact', 'contact');
+  bindText('npm', 'npm');
 
-  $('include-contributing').addEventListener('change', (e) => {
-    state.includeContributing = e.target.checked;
-    update();
-  });
-  $('include-toc').addEventListener('change', (e) => {
-    state.includeToc = e.target.checked;
-    update();
-  });
+  bindCheck('include-contributing', 'includeContributing');
+  bindCheck('include-toc', 'includeToc');
+  bindCheck('include-hero', 'includeHero');
+  bindCheck('include-build-badge', 'includeBuildBadge');
+  bindCheck('include-coverage-badge', 'includeCoverageBadge');
+  bindCheck('include-downloads-badge', 'includeDownloadsBadge');
 
   $('feature-add').addEventListener('click', addFeature);
   $('feature-input').addEventListener('keydown', (e) => {
@@ -283,10 +480,43 @@ function init() {
   $('download-btn').addEventListener('click', downloadOutput);
   $('reset-btn').addEventListener('click', resetAll);
 
+  // Roadmap + acknowledgments add controls (optional markup — guard each).
+  on('roadmap-add', 'click', () => { state.roadmap.push({ text: '', done: false }); renderRoadmap(); update(); });
+  on('ack-add', 'click', addAck);
+  const ackInput = $('ack-input');
+  if (ackInput) ackInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); addAck(); }
+  });
+
+  // Manifest auto-fill.
+  on('manifest-import', 'click', importManifest);
+
+  // Stepper navigation.
+  on('step-next', 'click', () => showStep(stepIndex + 1));
+  on('step-back', 'click', () => showStep(stepIndex - 1));
+
   fillLicenseSelect();
   fillExamples();
   hydrateInputs();
+  buildRail();
+  showStep(0);
   update();
+}
+
+function addAck() {
+  const input = $('ack-input');
+  if (!input) return;
+  const v = input.value.trim();
+  if (!v) return;
+  state.acknowledgments.push(v);
+  input.value = '';
+  renderAcks();
+  update();
+}
+
+function on(id, ev, fn) {
+  const el = $(id);
+  if (el) el.addEventListener(ev, fn);
 }
 
 document.addEventListener('DOMContentLoaded', init);

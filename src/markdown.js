@@ -114,11 +114,20 @@ export function renderMarkdown(md) {
       continue;
     }
 
-    // Bullet list
+    // Bullet list (supports GitHub task-list checkboxes: `- [ ]` / `- [x]`)
     if (/^[-*]\s+/.test(line)) {
       const buf = [];
       while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
-        buf.push(renderInline(escapeHtml(lines[i].replace(/^[-*]\s+/, ''))));
+        const item = lines[i].replace(/^[-*]\s+/, '');
+        const task = item.match(/^\[([ xX])\]\s+(.*)$/);
+        if (task) {
+          const checked = task[1].toLowerCase() === 'x';
+          buf.push(
+            `<label class="task"><input type="checkbox" disabled${checked ? ' checked' : ''}> ${renderInline(escapeHtml(task[2]))}</label>`
+          );
+        } else {
+          buf.push(renderInline(escapeHtml(item)));
+        }
         i++;
       }
       flushList(buf);
