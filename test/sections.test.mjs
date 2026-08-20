@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateReadme, normalizeProject, buildHero, htmlEscape } from '../src/generate.js';
+import { generateReadme, normalizeProject, buildHero, htmlEscape, safeUrl } from '../src/generate.js';
 import { extraBadgesMarkdown } from '../src/badges.js';
 import { renderMarkdown } from '../src/markdown.js';
 
@@ -152,4 +152,42 @@ test('renderMarkdown renders task-list checkboxes', () => {
 test('output stays deterministic (same input -> same output)', () => {
   const input = { name: 'X', roadmap: [{ text: 'a', done: true }], acknowledgments: ['b'] };
   assert.equal(generateReadme(input).markdown, generateReadme(input).markdown);
+});
+
+test('safeUrl drops dangerous schemes but keeps http(s)/mailto/relative', () => {
+  assert.equal(safeUrl('javascript:alert(1)'), '');
+  assert.equal(safeUrl('data:text/html,<script>'), '');
+  assert.equal(safeUrl('vbscript:msgbox'), '');
+  assert.equal(safeUrl('  JavaScript:alert(1)'), '');
+  assert.equal(safeUrl('https://ok.app'), 'https://ok.app');
+  assert.equal(safeUrl('http://ok.app'), 'http://ok.app');
+  assert.equal(safeUrl('//cdn.app/x'), '//cdn.app/x');
+  assert.equal(safeUrl('/local/path'), '/local/path');
+  assert.equal(safeUrl('mailto:a@b.com'), 'mailto:a@b.com');
+  assert.equal(safeUrl(''), '');
+  assert.equal(safeUrl(null), '');
+});
+
+test('hero never emits a javascript: demo href', () => {
+  const hero = buildHero('T', 'tag', [], 'https://github.com/a/b', 'javascript:alert(1)');
+  assert.ok(!hero.includes('javascript:'));
+  assert.ok(!/Live Demo/.test(hero)); // dropped entirely since URL is unsafe
+});
+
+test('Screenshots demo link drops dangerous scheme and omits empty section', () => {
+  // demo-only with a dangerous scheme => no Screenshots section at all
+  const { markdown, sections } = generateReadme({ name: 'X', demo: 'javascript:alert(1)' });
+  assert.ok(!markdown.includes('javascript:'));
+  assert.ok(!sections.includes('Screenshots'));
+});
+
+test('Screenshots demo link keeps safe scheme', () => {
+  const { markdown } = generateReadme({ name: 'X', demo: 'https://thing.app' });
+  assert.ok(markdown.includes('[Live demo](https://thing.app)'));
+});
+
+test('screenshot image with dangerous scheme is dropped', () => {
+  const { markdown, sections } = generateReadme({ name: 'X', screenshot: 'javascript:alert(1)' });
+  assert.ok(!markdown.includes('javascript:'));
+  assert.ok(!sections.includes('Screenshots'));
 });

@@ -186,16 +186,18 @@ export function generateReadme(input) {
   }
 
   // ── Screenshots / Demo ─────────────────────────────────────────────────────
-  if ((p.screenshot && p.screenshot.trim()) || (p.demo && p.demo.trim())) {
+  const shotUrl = safeUrl(p.screenshot);
+  const demoUrlSafe = safeUrl(p.demo);
+  if (shotUrl || demoUrlSafe) {
     sections.push('Screenshots');
     out.push('', '## Screenshots', '');
-    if (p.screenshot && p.screenshot.trim()) {
+    if (shotUrl) {
       const alt = (p.screenshotAlt && p.screenshotAlt.trim()) || `${title} screenshot`;
-      out.push(`![${alt}](${p.screenshot.trim()})`);
+      out.push(`![${alt}](${shotUrl})`);
     }
-    if (p.demo && p.demo.trim()) {
-      if (p.screenshot && p.screenshot.trim()) out.push('');
-      out.push(`▶️ [Live demo](${p.demo.trim()})`);
+    if (demoUrlSafe) {
+      if (shotUrl) out.push('');
+      out.push(`▶️ [Live demo](${demoUrlSafe})`);
     }
   }
 
@@ -316,6 +318,21 @@ function buildBadgeRow(techEntries, license, slug, repoUrl, p) {
   return badges;
 }
 
+/**
+ * Sanitize a user-supplied URL destined for the generated README. Only http(s),
+ * protocol-relative, root-relative and mailto URLs pass; anything else (notably
+ * javascript:, data:, vbscript:) is dropped to '' so the tool never writes a
+ * dangerous scheme into someone's README. GitHub sanitizes these too, but we
+ * refuse to emit them in the first place.
+ */
+export function safeUrl(url) {
+  const u = String(url == null ? '' : url).trim();
+  if (!u) return '';
+  if (/^(https?:)?\/\//i.test(u)) return u;
+  if (/^(mailto:|\/)/i.test(u)) return u;
+  return '';
+}
+
 /** HTML-escape a value destined for the fixed hero template (never user HTML). */
 export function htmlEscape(s) {
   return String(s == null ? '' : s)
@@ -343,7 +360,7 @@ export function buildHero(title, tagline, badges, repoUrl, demo) {
     links.push(`<a href="${htmlEscape(repoUrl)}/issues">Report Bug</a>`);
     links.push(`<a href="${htmlEscape(repoUrl)}/issues">Request Feature</a>`);
   }
-  const demoUrl = String(demo || '').trim();
+  const demoUrl = safeUrl(demo);
   if (demoUrl) links.unshift(`<a href="${htmlEscape(demoUrl)}">Live Demo</a>`);
   if (links.length) lines.push('', `<p>${links.join(' · ')}</p>`);
   lines.push('', '</div>');
